@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Browser</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: Arial, sans-serif;
+    background: #1b1b1b;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    background: #222;
+}
+
+button {
+    padding: 8px 12px;
+    border: none;
+    cursor: pointer;
+    border-radius: 5px;
+    background: #444;
+    color: #fff;
+    font-size: 14px;
+}
+
+button:hover { background: #555; }
+button:active { background: #666; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.address-bar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+#url {
+    flex: 1;
+    padding: 8px 10px;
+    border: none;
+    outline: none;
+    font-size: 14px;
+}
+
+#bookmarkBtn {
+    background: transparent;
+    color: #333;
+    font-size: 18px;
+    padding: 4px 10px;
+    border-radius: 0;
+}
+
+#bookmarkBtn.active { color: #f5b301; }
+
+.quicklinks {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #2a2a2a;
+    color: #aaa;
+    font-size: 12px;
+}
+
+.chip {
+    background: #333;
+    color: #ddd;
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 12px;
+}
+
+.chip:hover { background: #3f3f3f; }
+
+.browser-area {
+    flex: 1;
+    position: relative;
+    display: flex;
+}
+
+iframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #fff;
+}
+
+.blocked-notice {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff8e1;
+    border: 1px solid #f0c14b;
+    border-radius: 8px;
+    padding: 16px 20px;
+    max-width: 480px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+}
+
+.blocked-notice code {
+    background: #eee;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.blocked-notice a {
+    display: inline-block;
+    margin-top: 10px;
+    color: #1a73e8;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.side-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 320px;
+    height: 100%;
+    background: #fafafa;
+    box-shadow: -2px 0 10px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+}
+
+.panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    background: #eee;
+    border-bottom: 1px solid #ddd;
+}
+
+.panel-header h3 { flex: 1; color: #222; font-size: 15px; }
+
+.panel-header button {
+    background: #ddd;
+    color: #222;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+
+.panel-list {
+    list-style: none;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.panel-list li {
+    padding: 10px;
+    border-bottom: 1px solid #e5e5e5;
+    cursor: pointer;
+    font-size: 13px;
+    color: #222;
+}
+
+.panel-list li:hover { background: #f0f0f0; }
+
+.panel-list .entry-title { font-weight: bold; display: block; }
+.panel-list .entry-url { color: #777; font-size: 11px; display: block; word-break: break-all; }
+.panel-list .entry-time { color: #999; font-size: 10px; }
+
+.panel-list .remove-x {
+    float: right;
+    background: transparent;
+    color: #c00;
+    padding: 0 4px;
+    font-size: 12px;
+}
+
+.statusbar {
+    padding: 4px 10px;
+    background: #222;
+    color: #999;
+    font-size: 11px;
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <button id="backBtn" title="Back">◀</button>
+    <button id="forwardBtn" title="Forward">▶</button>
+    <button id="reloadBtn" title="Reload">⟳</button>
+    <button id="homeBtn" title="Home">⌂</button>
+
+    <div class="address-bar">
+      <input type="text" id="url" placeholder="Enter URL or search term..." autocomplete="off">
+      <button id="bookmarkBtn" title="Bookmark this page">☆</button>
+    </div>
+
+    <button id="goBtn">Go</button>
+    <button id="historyBtn" title="History">🕘</button>
+    <button id="bookmarksBtn" title="Bookmarks">📑</button>
+  </div>
+
+  <div class="quicklinks">
+    <span>Try:</span>
+    <button class="chip" data-url="https://example.com">example.com</button>
+    <button class="chip" data-url="https://httpbin.org">httpbin.org</button>
+    <button class="chip" data-url="https://www.w3.org">w3.org</button>
+    <button class="chip" data-url="https://en.wikipedia.org/wiki/Special:Random">wikipedia (random)</button>
+  </div>
+
+  <div class="browser-area">
+    <iframe id="browser" src="about:blank"></iframe>
+
+    <div id="blockedNotice" class="blocked-notice hidden">
+      <p>This site refuses to load inside an embedded frame (it sends an
+      <code>X-Frame-Options</code> / <code>Content-Security-Policy</code> header
+      that blocks embedding). That's the target site's security setting — no app can
+      override it. Try one of the "Try:" links above, or open it in a real tab.</p>
+      <a id="openExternal" href="#" target="_blank" rel="noopener">Open in a new browser tab ↗</a>
+    </div>
+
+    <div id="historyPanel" class="side-panel hidden">
+      <div class="panel-header">
+        <h3>History</h3>
+        <button id="clearHistoryBtn">Clear</button>
+        <button class="closeBtn" data-target="historyPanel">✕</button>
+      </div>
+      <ul id="historyList" class="panel-list"></ul>
+    </div>
+
+    <div id="bookmarksPanel" class="side-panel hidden">
+      <div class="panel-header">
+        <h3>Bookmarks</h3>
+        <button class="closeBtn" data-target="bookmarksPanel">✕</button>
+      </div>
+      <ul id="bookmarksList" class="panel-list"></ul>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="status">Ready</span>
+  </div>
+
+<script>
+const HOME_URL = "https://example.com";
+
+const browser = document.getElementById("browser");
+const urlInput = document.getElementById("url");
+const statusEl = document.getElementById("status");
+const blockedNotice = document.getElementById("blockedNotice");
+const openExternal = document.getElementById("openExternal");
+const bookmarkBtn = document.getElementById("bookmarkBtn");
+
+const backBtn = document.getElementById("backBtn");
+const forwardBtn = document.getElementById("forwardBtn");
+const reloadBtn = document.getElementById("reloadBtn");
+const homeBtn = document.getElementById("homeBtn");
+const goBtn = document.getElementById("goBtn");
+const historyBtn = document.getElementById("historyBtn");
+const bookmarksBtn = document.getElementById("bookmarksBtn");
+const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+const historyPanel = document.getElementById("historyPanel");
+const bookmarksPanel = document.getElementById("bookmarksPanel");
+const historyList = document.getElementById("historyList");
+const bookmarksList = document.getElementById("bookmarksList");
+
+// In-tab navigation stack (separate from the persistent SQLite history log).
+// Real browsers keep both: a session back/forward stack, and a permanent log.
+let stack = [];
+let stackIndex = -1;
+let loadTimer = null;
+let currentBookmarked = false;
+
+function normalizeUrl(raw) {
+    let url = raw.trim();
+    if (!url) return null;
+
+    // crude heuristic: has a dot and no spaces => treat as URL, else search
+    const looksLikeUrl = /^https?:\/\//i.test(url) || (/\./.test(url) && !/\s/.test(url));
+
+    if (!looksLikeUrl) {
+        return "https://www.google.com/search?q=" + encodeURIComponent(url);
+    }
+    if (!/^https?:\/\//i.test(url)) {
+        url = "https://" + url;
+    }
+    return url;
+}
+
+function setStatus(msg) {
+    statusEl.textContent = msg;
+}
+
+function updateNavButtons() {
+    backBtn.disabled = stackIndex <= 0;
+    forwardBtn.disabled = stackIndex >= stack.length - 1;
+}
+
+function loadInFrame(url) {
+    blockedNotice.classList.add("hidden");
+    openExternal.href = url;
+    setStatus("Loading " + url + " ...");
+    browser.src = url;
+
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => {
+        // Heuristic: many sites that refuse framing never fire onload
+        // and the frame stays on about:blank / empty document.
+        try {
+            const loaded = browser.contentWindow && browser.contentWindow.location.href;
+            if (!loaded || loaded === "about:blank") {
+                showBlocked(url);
+            }
+        } catch (e) {
+            // cross-origin access throws => it DID load something, just can't inspect it.
+            setStatus("Loaded " + url);
+        }
+    }, 3000);
+}
+
+function showBlocked(url) {
+    blockedNotice.classList.remove("hidden");
+    setStatus("Blocked: " + url);
+}
+
+browser.addEventListener("load", () => {
+    clearTimeout(loadTimer);
+    if (browser.src && browser.src !== "about:blank") {
+        blockedNotice.classList.add("hidden");
+        setStatus("Loaded " + browser.src);
+    }
+});
+
+async function navigate(rawUrl, { pushToStack = true, recordHistory = true } = {}) {
+    const url = normalizeUrl(rawUrl ?? urlInput.value);
+    if (!url) return;
+
+    urlInput.value = url;
+    loadInFrame(url);
+
+    if (pushToStack) {
+        stack = stack.slice(0, stackIndex + 1);
+        stack.push(url);
+        stackIndex = stack.length - 1;
+        updateNavButtons();
+    }
+
+    if (recordHistory) {
+        try {
+            await fetch("/api/history", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url, title: url }),
+            });
+        } catch (e) {
+            console.warn("Could not save history", e);
+        }
+    }
+
+    refreshBookmarkState(url);
+}
+
+function reloadPage() {
+    if (browser.src) loadInFrame(browser.src);
+}
+
+function goHome() {
+    navigate(HOME_URL);
+}
+
+function goBack() {
+    if (stackIndex > 0) {
+        stackIndex -= 1;
+        const url = stack[stackIndex];
+        urlInput.value = url;
+        loadInFrame(url);
+        updateNavButtons();
+        refreshBookmarkState(url);
+    }
+}
+
+function goForward() {
+    if (stackIndex < stack.length - 1) {
+        stackIndex += 1;
+        const url = stack[stackIndex];
+        urlInput.value = url;
+        loadInFrame(url);
+        updateNavButtons();
+        refreshBookmarkState(url);
+    }
+}
+
+// --------------------------------------------------------------- bookmarks --
+
+async function refreshBookmarkState(url) {
+    try {
+        const res = await fetch("/api/bookmarks");
+        const bookmarks = await res.json();
+        currentBookmarked = bookmarks.some(b => b.url === url);
+        bookmarkBtn.textContent = currentBookmarked ? "★" : "☆";
+        bookmarkBtn.classList.toggle("active", currentBookmarked);
+    } catch (e) {
+        console.warn("Could not refresh bookmark state", e);
+    }
+}
+
+async function toggleBookmark() {
+    const url = urlInput.value.trim();
+    if (!url) return;
+
+    if (currentBookmarked) {
+        await fetch("/api/bookmarks/by-url", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url }),
+        });
+    } else {
+        await fetch("/api/bookmarks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, title: url }),
+        });
+    }
+    refreshBookmarkState(url);
+    if (!bookmarksPanel.classList.contains("hidden")) loadBookmarksPanel();
+}
+
+async function loadBookmarksPanel() {
+    const res = await fetch("/api/bookmarks");
+    const bookmarks = await res.json();
+    bookmarksList.innerHTML = "";
+    if (bookmarks.length === 0) {
+        bookmarksList.innerHTML = "<li>No bookmarks yet.</li>";
+        return;
+    }
+    bookmarks.forEach(b => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+            <button class="remove-x" data-id="${b.id}">✕</button>
+            <span class="entry-title">${escapeHtml(b.title)}</span>
+            <span class="entry-url">${escapeHtml(b.url)}</span>
+        `;
+        li.addEventListener("click", (e) => {
+            if (e.target.classList.contains("remove-x")) {
+                e.stopPropagation();
+                fetch(`/api/bookmarks/${b.id}`, { method: "DELETE" })
+                    .then(loadBookmarksPanel)
+                    .then(() => refreshBookmarkState(urlInput.value.trim()));
+                return;
+            }
+            navigate(b.url);
+        });
+        bookmarksList.appendChild(li);
+    });
+}
+
+// ----------------------------------------------------------------- history --
+
+async function loadHistoryPanel() {
+    const res = await fetch("/api/history");
+    const entries = await res.json();
+    historyList.innerHTML = "";
+    if (entries.length === 0) {
+        historyList.innerHTML = "<li>No history yet.</li>";
+        return;
+    }
+    entries.forEach(h => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+            <span class="entry-title">${escapeHtml(h.title)}</span>
+            <span class="entry-url">${escapeHtml(h.url)}</span>
+            <span class="entry-time">${escapeHtml(h.visited_at)}</span>
+        `;
+        li.addEventListener("click", () => navigate(h.url));
+        historyList.appendChild(li);
+    });
+}
+
+function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str ?? "";
+    return div.innerHTML;
+}
+
+function togglePanel(panel, loader) {
+    const isHidden = panel.classList.contains("hidden");
+    historyPanel.classList.add("hidden");
+    bookmarksPanel.classList.add("hidden");
+    if (isHidden) {
+        panel.classList.remove("hidden");
+        loader();
+    }
+}
+
+// -------------------------------------------------------------- wiring up --
+
+goBtn.addEventListener("click", () => navigate());
+reloadBtn.addEventListener("click", reloadPage);
+homeBtn.addEventListener("click", goHome);
+backBtn.addEventListener("click", goBack);
+forwardBtn.addEventListener("click", goForward);
+bookmarkBtn.addEventListener("click", toggleBookmark);
+historyBtn.addEventListener("click", () => togglePanel(historyPanel, loadHistoryPanel));
+bookmarksBtn.addEventListener("click", () => togglePanel(bookmarksPanel, loadBookmarksPanel));
+clearHistoryBtn.addEventListener("click", async () => {
+    await fetch("/api/history", { method: "DELETE" });
+    loadHistoryPanel();
+});
+
+document.querySelectorAll(".closeBtn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.getElementById(btn.dataset.target).classList.add("hidden");
+    });
+});
+
+document.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => navigate(chip.dataset.url));
+});
+
+urlInput.addEventListener("keypress", e => {
+    if (e.key === "Enter") navigate();
+});
+
+// boot
+updateNavButtons();
+goHome();
+</script>
+</body>
+</html>
